@@ -1,0 +1,260 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: gramai-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-logs:/mosquitto/log
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$$SYS/#", "-C", "1", "-i", "healthcheck", "-W", "3"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  sensor-service:
+    build: ./sensor-service
+    container_name: gramai-sensor
+    restart: unless-stopped
+    ports:
+      - "3004:3004"
+    volumes:
+      - gramai-data:/data
+    environment:
+      - MQTT_BROKER=mosquitto
+      - DB_PATH=/data/gramai.db
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  patient-service:
+    build: ./patient-service
+    container_name: gramai-patient
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - gramai-data:/data
+    environment:
+      - DB_PATH=/data/gramai.db
+      - PORT=3001
+    depends_on:
+      sensor-service:
+        condition: service_healthy
+
+  session-service:
+    build: ./session-service
+    container_name: gramai-session
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    volumes:
+      - gramai-data:/data
+    environment:
+      - DB_PATH=/data/gramai.db
+      - PORT=3002
+      - MQTT_BROKER=mosquitto
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      sensor-service:
+        condition: service_healthy
+
+  gateway:
+    build: ./gateway
+    container_name: gramai-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - MQTT_BROKER=mosquitto
+      - PATIENT_SERVICE=http://patient-service:3001
+      - SESSION_SERVICE=http://session-service:3002
+      - SENSOR_SERVICE=http://sensor-service:3004
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - OLLAMA_URL=http://192.168.0.102:11434
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      sensor-service:
+        condition: service_healthy
+      patient-service:
+        condition: service_healthy
+      session-service:
+        condition: service_healthy
+
+  sync-service:
+    build: ./sync-service
+    container_name: gramai-sync
+    restart: unless-stopped
+    volumes:
+      - gramai-data:/data
+    environment:
+      - DB_PATH=/data/gramai.db
+      - MONGO_URI=${MONGO_URI}
+      - SYNC_INTERVAL=300000
+    depends_on:
+      sensor-service:
+        condition: service_healthy
+
+  printer-service:
+    build: ./printer-service
+    container_name: gramai-printer
+    restart: unless-stopped
+    ports:
+      - "8004:8004"
+    volumes:
+      - gramai-data:/data
+    environment:
+      - DB_PATH=/data/gramai.db
+      - PRINTER_VENDOR_ID=0x0483
+      - PRINTER_PRODUCT_ID=0x5840
+      - SIMULATION_MODE=false
+    devices:
+      - "/dev/bus/usb:/dev/bus/usb"
+    depends_on:
+      sensor-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  ocr-service:
+    build: ./ocr-service
+    container_name: gramai-ocr
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+    environment:
+      - CAMERA_RTSP_URL=rtsp://admin:123456@192.168.0.30:554/stream2
+      - BP_CROP_X=170
+      - BP_CROP_Y=50
+      - BP_CROP_W=250
+      - BP_CROP_H=270
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  eye-service:
+    build: ./eye-service
+    container_name: gramai-eye
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    volumes:
+      - /home/saif/gramai/models:/models:ro
+    devices:
+      - /dev/video0:/dev/video0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  kiosk:
+    build:
+      context: ./kiosk-ui
+      dockerfile: Dockerfile
+    container_name: gramai-kiosk
+    ports:
+      - "80:80"
+      - "443:443"
+    restart: unless-stopped
+    depends_on:
+      - gateway
+
+  doctor:
+    build:
+      context: ./doctor-ui
+      dockerfile: Dockerfile
+    container_name: gramai-doctor
+    ports:
+      - "3010:3010"
+    restart: unless-stopped
+    depends_on:
+      - gateway
+
+  government:
+    build:
+      context: ./government-ui
+      dockerfile: Dockerfile
+    container_name: gramai-government
+    ports:
+      - "3011:3011"
+    restart: unless-stopped
+    depends_on:
+      - gateway
+
+
+  llm-service:
+    build: ./llm-service
+    container_name: gramai-llm
+    restart: unless-stopped
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - OLLAMA_URL=${OLLAMA_URL}
+      - MQTT_BROKER=mosquitto
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+
+  surveillance-service:
+    build: ./surveillance-service
+    container_name: gramai-surveillance
+    restart: unless-stopped
+    volumes:
+      - gramai-data:/data
+    environment:
+      - MQTT_BROKER=mosquitto
+      - DB_PATH=/data/gramai.db
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+  watchdog-service:
+    build: ./watchdog-service
+    container_name: gramai-watchdog
+    restart: unless-stopped
+    volumes:
+      - gramai-data:/data
+    environment:
+      - MQTT_BROKER=mosquitto
+      - DB_PATH=/data/gramai.db
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+volumes:
+  gramai-data:
+    driver: local
+  mosquitto-data:
+    driver: local
+  mosquitto-logs:
+    driver: local
+
+networks:
+  default:
+    name: gramai-net

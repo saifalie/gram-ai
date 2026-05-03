@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GramAI Director</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Sora:wght@300;400;600;800&display=swap');
+  :root {
+    --bg: #04080f;
+    --card: #0a1020;
+    --border: #1a2540;
+    --green: #00ff88;
+    --red: #ff3355;
+    --amber: #ffaa00;
+    --blue: #4488ff;
+    --purple: #aa55ff;
+    --text: #e8edf5;
+    --muted: #4a5568;
+    --dim: #1e2a3a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 0% 0%, #0a1f3a 0%, transparent 50%),
+      radial-gradient(ellipse at 100% 100%, #0a1a0f 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(4,8,15,0.8);
+    backdrop-filter: blur(12px);
+  }
+  .logo { font-size: 22px; font-weight: 800; color: var(--green); letter-spacing: -0.5px; }
+  .logo span { color: var(--muted); font-weight: 300; font-size: 14px; margin-left: 8px; }
+  .status-bar { display: flex; gap: 16px; align-items: center; }
+  .status-dot { display: flex; align-items: center; gap: 6px; font-size: 13px; font-family: 'JetBrains Mono', monospace; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 2s infinite; }
+  .dot.red { background: var(--red); }
+  .dot.grey { background: var(--muted); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .main { position: relative; z-index: 1; padding: 28px 32px; display: grid; grid-template-columns: 340px 1fr; gap: 24px; }
+
+  /* LEFT PANEL */
+  .left-panel { display: flex; flex-direction: column; gap: 16px; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-body { padding: 16px 20px; }
+
+  /* Dataset selector */
+  .dataset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ds-btn {
+    padding: 14px 0; border-radius: 12px; border: 2px solid; cursor: pointer;
+    font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: all 0.2s;
+  }
+  .ds-btn.green { border-color: #1a4a2a; background: #030f06; color: var(--green); }
+  .ds-btn.green.active { border-color: var(--green); background: #041a0a; box-shadow: 0 0 20px #00ff8822; }
+  .ds-btn.red { border-color: #4a1a1a; background: #0f0303; color: var(--red); }
+  .ds-btn.red.active { border-color: var(--red); background: #1a0404; box-shadow: 0 0 20px #ff335522; }
+  .ds-btn:hover { transform: scale(1.03); }
+
+  /* Language selector */
+  .lang-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .lang-btn {
+    padding: 10px 0; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--dim); cursor: pointer; font-family: 'Sora', sans-serif;
+    font-size: 14px; font-weight: 600; color: var(--muted);
+    transition: all 0.2s; text-align: center;
+  }
+  .lang-btn.active { border-color: var(--blue); color: var(--text); background: #0a1530; }
+
+  /* Screen navigator */
+  .screen-list { display: flex; flex-direction: column; gap: 6px; }
+  .screen-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    border: 1px solid transparent; transition: all 0.15s;
+    font-size: 14px; color: var(--muted);
+  }
+  .screen-item:hover { background: var(--dim); color: var(--text); }
+  .screen-item.active { background: #0a1a30; border-color: var(--blue); color: var(--text); }
+  .screen-item.done { color: var(--green); }
+  .screen-item .sn { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); width: 20px; }
+  .screen-item .si { font-size: 16px; }
+
+  /* Live readings */
+  .readings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .reading-cell {
+    background: var(--dim); border-radius: 10px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .reading-label { font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .reading-value { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--text); }
+  .reading-unit { font-size: 11px; color: var(--muted); }
+
+  /* RIGHT PANEL — Sensor controls */
+  .sensors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .sensor-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    overflow: hidden; transition: border-color 0.3s;
+  }
+  .sensor-card.active { border-color: var(--amber); box-shadow: 0 0 24px #ffaa0015; }
+  .sensor-card.done { border-color: var(--green); }
+
+  .sensor-header {
+    padding: 16px 20px 12px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .sensor-icon { font-size: 28px; }
+  .sensor-info { flex: 1; }
+  .sensor-name { font-size: 15px; font-weight: 700; color: var(--text); }
+  .sensor-status { font-size: 12px; margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+  .sensor-status.idle { color: var(--muted); }
+  .sensor-status.measuring { color: var(--amber); }
+  .sensor-status.done { color: var(--green); }
+
+  .sensor-value-display {
+    margin: 0 20px 12px;
+    padding: 10px 14px;
+    background: var(--dim); border-radius: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px; font-weight: 700;
+    color: var(--muted); text-align: center;
+    transition: all 0.4s;
+    min-height: 48px; display: flex; align-items: center; justify-content: center;
+  }
+  .sensor-value-display.live { color: var(--amber); }
+  .sensor-value-display.ready { color: var(--green); text-shadow: 0 0 12px #00ff8844; }
+
+  .sensor-progress {
+    margin: 0 20px 12px;
+    height: 4px; background: var(--dim); border-radius: 2px; overflow: hidden;
+  }
+  .sensor-progress-bar {
+    height: 100%; background: var(--amber); border-radius: 2px;
+    transition: width 0.5s linear; width: 0%;
+  }
+  .sensor-progress-bar.done { background: var(--green); }
+
+  .sensor-controls { padding: 0 20px 16px; display: flex; gap: 8px; }
+  .ctrl-btn {
+    flex: 1; padding: 10px 0; border-radius: 10px; border: none;
+    font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .ctrl-btn:active { transform: scale(0.96); }
+  .ctrl-btn.start { background: #1a3a1a; color: var(--green); border: 1px solid #2a4a2a; }
+  .ctrl-btn.start:hover { background: #1f4a1f; }
+  .ctrl-btn.start:disabled { background: var(--dim); color: var(--muted); cursor: default; border-color: transparent; }
+  .ctrl-btn.reveal { background: #1a2a3a; color: var(--blue); border: 1px solid #2a3a4a; }
+  .ctrl-btn.reveal:hover { background: #1f3040; }
+  .ctrl-btn.reveal:disabled { background: var(--dim); color: var(--muted); cursor: default; border-color: transparent; }
+  .ctrl-btn.next { background: #2a1a3a; color: var(--purple); border: 1px solid #3a2a4a; }
+  .ctrl-btn.next:hover { background: #301f45; }
+  .ctrl-btn.next:disabled { background: var(--dim); color: var(--muted); cursor: default; border-color: transparent; }
+  .ctrl-btn.reset { background: #2a0a0a; color: var(--red); border: 1px solid #4a1a1a; }
+  .ctrl-btn.reset:hover { background: #350f0f; }
+
+  /* Big action bar */
+  .action-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(4,8,15,0.95); border-top: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    padding: 16px 32px;
+    display: flex; gap: 12px; align-items: center;
+  }
+  .big-btn {
+    flex: 1; padding: 16px; border-radius: 14px; border: none;
+    font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+    cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .big-btn:active { transform: scale(0.97); }
+  .big-btn.prev { background: var(--dim); color: var(--muted); border: 1px solid var(--border); flex: 0.6; }
+  .big-btn.start-measure { background: linear-gradient(135deg, #0a3a1a, #0f5025); color: var(--green); border: 1px solid var(--green); box-shadow: 0 4px 20px #00ff8818; }
+  .big-btn.show-val { background: linear-gradient(135deg, #0a1a3a, #0f2550); color: var(--blue); border: 1px solid var(--blue); box-shadow: 0 4px 20px #4488ff18; }
+  .big-btn.advance { background: linear-gradient(135deg, #2a0a3a, #3a0f50); color: var(--purple); border: 1px solid var(--purple); box-shadow: 0 4px 20px #aa55ff18; }
+  .big-btn:disabled { background: var(--dim); color: var(--muted); border-color: transparent; box-shadow: none; cursor: default; }
+
+  .log-panel {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--green); background: #020508; border-radius: 10px;
+    padding: 10px 14px; max-height: 80px; overflow-y: auto;
+    border: 1px solid #0a1a0a; flex: 0 0 200px;
+  }
+  .log-line { margin-bottom: 2px; }
+  .log-line.cmd { color: var(--amber); }
+  .log-line.err { color: var(--red); }
+
+  .kiosk-preview {
+    position: fixed; top: 80px; right: 32px; width: 200px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 14px; z-index: 50;
+  }
+  .kiosk-preview-title { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .kiosk-screen-badge {
+    background: var(--dim); border-radius: 8px; padding: 8px 12px;
+    font-size: 13px; font-weight: 700; text-align: center; color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">GramAI <span>DIRECTOR v1.0</span></div>
+  <div class="status-bar">
+    <div class="status-dot"><div class="dot" id="wsDot" style="background:var(--muted)"></div><span id="wsStatus">Connecting...</span></div>
+    <div class="status-dot" style="color:var(--muted)">|</div>
+    <div class="status-dot"><div class="dot" id="kioskDot" style="background:var(--muted)"></div><span id="kioskStatus">Kiosk: —</span></div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- LEFT -->
+  <div class="left-panel">
+
+    <div class="panel">
+      <div class="panel-header">⚙️ Session Config</div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <div style="font-size:11px;color:var(--muted);font-weight:600;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">Dataset</div>
+          <div class="dataset-row">
+            <button class="ds-btn green active" id="dsGreen" onclick="setDataset('green')">💚<span>GREEN</span></button>
+            <button class="ds-btn red" id="dsRed" onclick="setDataset('red')">🔴<span>RED</span></button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);font-weight:600;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">Language</div>
+          <div class="lang-row">
+            <button class="lang-btn active" id="langHi" onclick="setLang('hi')">🇮🇳 हिंदी</button>
+            <button class="lang-btn" id="langEn" onclick="setLang('en')">🇬🇧 English</button>
+          </div>
+        </div>
+        <button class="big-btn start-measure" style="padding:12px;font-size:14px;" onclick="sendCmd({type:'reset_session'})">
+          🔄 Reset Kiosk
+        </button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">📺 Screen Flow</div>
+      <div class="panel-body">
+        <div class="screen-list" id="screenList"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">📊 Live Readings</div>
+      <div class="panel-body">
+        <div class="readings-grid" id="readingsGrid">
+          <div class="reading-cell"><div class="reading-label">Temp</div><div class="reading-value" id="rv-temp">—</div></div>
+          <div class="reading-cell"><div class="reading-label">HR</div><div class="reading-value" id="rv-hr">—</div></div>
+          <div class="reading-cell"><div class="reading-label">SpO2</div><div class="reading-value" id="rv-spo2">—</div></div>
+          <div class="reading-cell"><div class="reading-label">BP</div><div class="reading-value" id="rv-bp">—</div></div>
+          <div class="reading-cell"><div class="reading-label">Height</div><div class="reading-value" id="rv-height">—</div></div>
+          <div class="reading-cell"><div class="reading-label">Weight</div><div class="reading-value" id="rv-weight">—</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT — Sensor cards -->
+  <div>
+    <div class="sensors-grid" id="sensorsGrid"></div>
+    <div style="height:100px;"></div>
+  </div>
+</div>
+
+<!-- Action bar -->
+<div class="action-bar">
+  <button class="big-btn prev" onclick="navScreen(-1)">◀ Back</button>
+  <button class="big-btn start-measure" id="btnStart" onclick="ctrlStart()">▶ START MEASURING</button>
+  <button class="big-btn show-val" id="btnReveal" onclick="ctrlReveal()" disabled>⚡ SHOW VALUE</button>
+  <button class="big-btn advance" id="btnNext" onclick="ctrlNext()" disabled>NEXT SCREEN ▶</button>
+  <div class="log-panel" id="logPanel"><div class="log-line">// GramAI Director ready</div></div>
+</div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────────
+const SCREENS = [
+  {id:'welcome', label:'Welcome', icon:'🏠'},
+  {id:'language', label:'Language', icon:'🌐'},
+  {id:'register', label:'Register', icon:'👤'},
+  {id:'temperature', label:'Temperature', icon:'🌡️'},
+  {id:'heartrate', label:'Heart Rate & SpO2', icon:'❤️'},
+  {id:'ecg', label:'ECG', icon:'📈'},
+  {id:'eye', label:'Eye Screen', icon:'👁️'},
+  {id:'bp', label:'Blood Pressure', icon:'🩺'},
+  {id:'height', label:'Height', icon:'📏'},
+  {id:'weight', label:'Weight', icon:'⚖️'},
+  {id:'phq9', label:'PHQ-9', icon:'🧠'},
+  {id:'ai', label:'AI Analysis', icon:'🤖'},
+  {id:'result', label:'Result', icon:'📋'},
+  {id:'thankyou', label:'Thank You', icon:'🙏'},
+];
+
+const SENSORS = [
+  {id:'temperature', label:'Temperature', icon:'🌡️', unit:'°C', green:[36.2,37.2,1], red:[38.4,39.4,1]},
+  {id:'heartrate', label:'Heart Rate', icon:'❤️', unit:'bpm + SpO2%', green:[62,82,0], red:[100,116,0]},
+  {id:'ecg', label:'ECG', icon:'📈', unit:'', green:null, red:null},
+  {id:'eye', label:'Eye Screening', icon:'👁️', unit:'', green:null, red:null},
+  {id:'bp', label:'Blood Pressure', icon:'🩺', unit:'mmHg', green:[108,128,0], red:[175,192,0]},
+  {id:'height', label:'Height', icon:'📏', unit:'cm', green:[158,178,0], red:[160,175,0]},
+  {id:'weight', label:'Weight', icon:'⚖️', unit:'kg', green:[55,75,1], red:[76,92,1]},
+  {id:'phq9', label:'PHQ-9', icon:'🧠', unit:'score', green:null, red:null},
+];
+
+let ws = null;
+let dataset = 'green';
+let lang = 'hi';
+let currentScreen = 'welcome';
+let sensorStates = {}; // id -> {phase: idle|measuring|revealed|done, value, progress}
+let generatedValues = {};
+let kioskCount = 0;
+let progressTimers = {};
+
+// ── INIT ─────────────────────────────────────────────────────────
+function rnd(min, max, dec) {
+  return parseFloat((Math.random()*(max-min)+min).toFixed(dec));
+}
+
+function generateValues(ds) {
+  const d = ds === 'green';
+  const w = d ? rnd(55,75,1) : rnd(76,92,1);
+  const h = d ? rnd(158,178,0) : rnd(160,175,0);
+  return {
+    temperature: d ? rnd(36.2,37.2,1) : rnd(38.4,39.4,1),
+    hr: d ? rnd(62,82,0) : rnd(100,116,0),
+    spo2: d ? rnd(96,99,0) : rnd(88,93,0),
+    bp_sys: d ? rnd(108,128,0) : rnd(175,192,0),
+    bp_dia: d ? rnd(68,82,0) : rnd(108,118,0),
+    height: h, weight: w,
+    bmi: parseFloat((w/((h/100)**2)).toFixed(1)),
+    eye: d ? 'Normal' : 'Conjunctivitis',
+    eye_hi: d ? 'सामान्य' : 'नेत्रश्लेष्मलाशोथ',
+    eye_conf: d ? rnd(90,97,0) : rnd(82,92,0),
+    phq9: d ? rnd(0,5,0) : rnd(14,20,0),
+    ecg_normal: d,
+  };
+}
+
+function initSensorStates() {
+  sensorStates = {};
+  SENSORS.forEach(s => { sensorStates[s.id] = {phase:'idle', value:'—', progress:0}; });
+}
+
+function init() {
+  generatedValues = generateValues(dataset);
+  initSensorStates();
+  renderScreenList();
+  renderSensors();
+  connectWS();
+}
+
+// ── WEBSOCKET ────────────────────────────────────────────────────
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = location.hostname;
+  const url = `${proto}//${host}:8080/control?role=controller`;
+  log(`Connecting to ${url}`);
+  ws = new WebSocket(url);
+
+  ws.onopen = () => {
+    document.getElementById('wsDot').className = 'dot green';
+    document.getElementById('wsStatus').textContent = 'Connected';
+    log('✓ Connected to Pi gateway');
+    sendCmd({type:'config', dataset, lang});
+  };
+
+  ws.onclose = () => {
+    document.getElementById('wsDot').className = 'dot red';
+    document.getElementById('wsStatus').textContent = 'Disconnected';
+    log('✗ Disconnected — retrying in 3s', 'err');
+    setTimeout(connectWS, 3000);
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'kiosk_count') {
+        kioskCount = msg.count;
+        document.getElementById('kioskDot').className = 'dot ' + (kioskCount > 0 ? 'green' : 'grey');
+        document.getElementById('kioskStatus').textContent = `Kiosk: ${kioskCount > 0 ? 'Connected' : 'Waiting'}`;
+      }
+      if (msg.type === 'screen_change') { currentScreen = msg.screen; updateScreenList(); }
+      if (msg.type === 'reading_update') { updateReading(msg.sensor, msg.value); }
+    } catch(e){}
+  };
+}
+
+function sendCmd(cmd) {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify(cmd));
+    log(`▶ ${cmd.type}${cmd.sensor ? ' '+cmd.sensor : ''}`, 'cmd');
+  } else {
+    log('✗ Not connected', 'err');
+  }
+}
+
+// ── RENDER ───────────────────────────────────────────────────────
+function renderScreenList() {
+  const el = document.getElementById('screenList');
+  el.innerHTML = SCREENS.map((s,i) => `
+    <div class="screen-item ${s.id === currentScreen ? 'active' : ''}" onclick="jumpToScreen('${s.id}')">
+      <span class="sn">${String(i+1).padStart(2,'0')}</span>
+      <span class="si">${s.icon}</span>
+      <span>${s.label}</span>
+    </div>
+  `).join('');
+}
+
+function updateScreenList() {
+  document.querySelectorAll('.screen-item').forEach((el,i) => {
+    el.className = 'screen-item' + (SCREENS[i].id === currentScreen ? ' active' : '');
+  });
+}
+
+function renderSensors() {
+  const grid = document.getElementById('sensorsGrid');
+  grid.innerHTML = SENSORS.map(s => {
+    const st = sensorStates[s.id];
+    return `
+    <div class="sensor-card ${st.phase === 'measuring' ? 'active' : st.phase === 'done' ? 'done' : ''}" id="sc-${s.id}">
+      <div class="sensor-header">
+        <div class="sensor-icon">${s.icon}</div>
+        <div class="sensor-info">
+          <div class="sensor-name">${s.label}</div>
+          <div class="sensor-status ${st.phase}" id="ss-${s.id}">
+            ${st.phase === 'idle' ? '● IDLE' : st.phase === 'measuring' ? '◉ MEASURING' : st.phase === 'revealed' ? '◎ READING SHOWN' : '✓ DONE'}
+          </div>
+        </div>
+      </div>
+      <div class="sensor-value-display ${st.phase === 'measuring' ? 'live' : st.phase === 'revealed' || st.phase === 'done' ? 'ready' : ''}" id="sv-${s.id}">
+        ${st.value}
+      </div>
+      <div class="sensor-progress"><div class="sensor-progress-bar ${st.phase === 'done' ? 'done' : ''}" id="sp-${s.id}" style="width:${st.progress}%"></div></div>
+      <div class="sensor-controls">
+        <button class="ctrl-btn start" ${st.phase !== 'idle' ? 'disabled' : ''} onclick="startSensor('${s.id}')">▶ Start</button>
+        <button class="ctrl-btn reveal" ${st.phase !== 'measuring' ? 'disabled' : ''} onclick="revealSensor('${s.id}')">⚡ Show</button>
+        <button class="ctrl-btn next" ${st.phase !== 'revealed' ? 'disabled' : ''} onclick="doneSensor('${s.id}')">✓ Done</button>
+        <button class="ctrl-btn reset" onclick="resetSensor('${s.id}')">↺</button>
+      </div>
+    </div>
+    `;
+  }).join('');
+}
+
+function updateSensorCard(id) {
+  const s = SENSORS.find(x => x.id === id);
+  const st = sensorStates[id];
+  const card = document.getElementById(`sc-${id}`);
+  if (!card) return;
+  card.className = `sensor-card ${st.phase === 'measuring' ? 'active' : st.phase === 'done' ? 'done' : ''}`;
+  document.getElementById(`ss-${id}`).className = `sensor-status ${st.phase}`;
+  document.getElementById(`ss-${id}`).textContent =
+    st.phase === 'idle' ? '● IDLE' : st.phase === 'measuring' ? '◉ MEASURING' :
+    st.phase === 'revealed' ? '◎ READING SHOWN' : '✓ DONE';
+  const vEl = document.getElementById(`sv-${id}`);
+  vEl.className = `sensor-value-display ${st.phase === 'measuring' ? 'live' : st.phase === 'revealed' || st.phase === 'done' ? 'ready' : ''}`;
+  vEl.textContent = st.value;
+  const pb = document.getElementById(`sp-${id}`);
+  pb.style.width = st.progress + '%';
+  pb.className = `sensor-progress-bar ${st.phase === 'done' ? 'done' : ''}`;
+  // Update buttons
+  const btns = card.querySelectorAll('.ctrl-btn');
+  btns[0].disabled = st.phase !== 'idle';
+  btns[1].disabled = st.phase !== 'measuring';
+  btns[2].disabled = st.phase !== 'revealed';
+}
+
+function updateReading(sensor, value) {
+  const map = {temperature:'rv-temp', hr:'rv-hr', spo2:'rv-spo2', bp:'rv-bp', height:'rv-height', weight:'rv-weight'};
+  if (map[sensor]) document.getElementById(map[sensor]).textContent = value;
+}
+
+// ── CONTROLS ─────────────────────────────────────────────────────
+function getValue(id) {
+  const v = generatedValues;
+  if (id === 'temperature') return v.temperature + '°C';
+  if (id === 'heartrate') return v.hr + ' bpm / ' + v.spo2 + '%';
+  if (id === 'ecg') return v.ecg_normal ? 'Normal Rhythm' : 'Abnormal';
+  if (id === 'eye') return v.eye + ' (' + v.eye_conf + '%)';
+  if (id === 'bp') return v.bp_sys + '/' + v.bp_dia + ' mmHg';
+  if (id === 'height') return v.height + ' cm';
+  if (id === 'weight') return v.weight + ' kg  BMI:' + v.bmi;
+  if (id === 'phq9') return 'Score: ' + v.phq9;
+  return '—';
+}
+
+function startSensor(id) {
+  sensorStates[id].phase = 'measuring';
+  sensorStates[id].value = '● ● ●';
+  sensorStates[id].progress = 0;
+  sendCmd({type:'sensor_start', sensor:id, dataset, values: generatedValues});
+  updateSensorCard(id);
+  // Animate progress bar slowly
+  let p = 0;
+  if (progressTimers[id]) clearInterval(progressTimers[id]);
+  progressTimers[id] = setInterval(() => {
+    p += rnd(0.3, 0.8, 1);
+    if (p >= 92) { clearInterval(progressTimers[id]); p = 92; } // Stop at 92%, waiting for reveal
+    sensorStates[id].progress = p;
+    document.getElementById(`sp-${id}`).style.width = p + '%';
+  }, 200);
+}
+
+function revealSensor(id) {
+  if (progressTimers[id]) clearInterval(progressTimers[id]);
+  sensorStates[id].phase = 'revealed';
+  sensorStates[id].value = getValue(id);
+  sensorStates[id].progress = 100;
+  sendCmd({type:'sensor_reveal', sensor:id, value: generatedValues, dataset});
+  updateSensorCard(id);
+  // Update live readings panel
+  const v = generatedValues;
+  if (id === 'temperature') document.getElementById('rv-temp').textContent = v.temperature + '°C';
+  if (id === 'heartrate') { document.getElementById('rv-hr').textContent = v.hr; document.getElementById('rv-spo2').textContent = v.spo2+'%'; }
+  if (id === 'bp') document.getElementById('rv-bp').textContent = v.bp_sys+'/'+v.bp_dia;
+  if (id === 'height') document.getElementById('rv-height').textContent = v.height+'cm';
+  if (id === 'weight') document.getElementById('rv-weight').textContent = v.weight+'kg';
+}
+
+function doneSensor(id) {
+  sensorStates[id].phase = 'done';
+  sendCmd({type:'sensor_done', sensor:id});
+  updateSensorCard(id);
+}
+
+function resetSensor(id) {
+  if (progressTimers[id]) clearInterval(progressTimers[id]);
+  sensorStates[id] = {phase:'idle', value:'—', progress:0};
+  sendCmd({type:'sensor_reset', sensor:id});
+  updateSensorCard(id);
+}
+
+// Big action bar
+function ctrlStart() {
+  const activeSensor = SENSORS.find(s => currentScreen === s.id || currentScreen === s.id.replace('heartrate','hr'));
+  const sId = SCREENS.find(s => s.id === currentScreen);
+  sendCmd({type:'screen_start', screen: currentScreen});
+  log(`▶ Starting ${currentScreen}`);
+}
+
+function ctrlReveal() {
+  sendCmd({type:'screen_reveal', screen: currentScreen, values: generatedValues, dataset});
+}
+
+function ctrlNext() {
+  sendCmd({type:'screen_next'});
+}
+
+function navScreen(dir) {
+  const idx = SCREENS.findIndex(s => s.id === currentScreen);
+  const next = SCREENS[Math.max(0, Math.min(SCREENS.length-1, idx+dir))];
+  jumpToScreen(next.id);
+}
+
+function jumpToScreen(id) {
+  currentScreen = id;
+  sendCmd({type:'goto_screen', screen:id});
+  updateScreenList();
+  updateActionBar();
+}
+
+function updateActionBar() {
+  const isSensor = SENSORS.some(s => s.id === currentScreen);
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnReveal').disabled = !isSensor;
+  document.getElementById('btnNext').disabled = false;
+}
+
+function setDataset(ds) {
+  dataset = ds;
+  generatedValues = generateValues(ds);
+  initSensorStates();
+  renderSensors();
+  document.getElementById('dsGreen').classList.toggle('active', ds==='green');
+  document.getElementById('dsRed').classList.toggle('active', ds==='red');
+  sendCmd({type:'config', dataset:ds, lang, values: generatedValues});
+  log(`Dataset → ${ds.toUpperCase()}`);
+}
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('langHi').classList.toggle('active', l==='hi');
+  document.getElementById('langEn').classList.toggle('active', l==='en');
+  sendCmd({type:'config', dataset, lang:l, values: generatedValues});
+  log(`Language → ${l}`);
+}
+
+function log(msg, type='') {
+  const panel = document.getElementById('logPanel');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + type;
+  const time = new Date().toTimeString().slice(0,8);
+  line.textContent = `[${time}] ${msg}`;
+  panel.appendChild(line);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+init();
+</script>
+</body>
+</html>

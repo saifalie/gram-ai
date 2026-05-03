@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>GramAI Kiosk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800;900&family=Sora:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#060b14;--card:#0b1525;--border:#162035;
+  --green:#00e87a;--red:#ff2d55;--amber:#ff9f0a;
+  --blue:#0a84ff;--purple:#bf5af2;
+  --text:#f0f4ff;--muted:#4a5568;--dim:#111d30;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;}
+body{background:var(--bg);color:var(--text);font-family:'Sora',sans-serif;width:100vw;height:100vh;overflow:hidden;}
+#root{width:100vw;height:100vh;overflow:hidden;position:relative;}
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;}
+.orb1{width:500px;height:500px;background:#002a14;top:-150px;left:-150px;opacity:.7;}
+.orb2{width:400px;height:400px;background:#001428;bottom:-100px;right:-100px;opacity:.7;}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;opacity:0;transform:translateX(60px);pointer-events:none;transition:opacity .5s ease,transform .5s ease;z-index:1;}
+.screen.visible{opacity:1;transform:translateX(0);pointer-events:all;}
+.screen.exit{opacity:0;transform:translateX(-60px);}
+.step-bar{position:fixed;top:0;left:0;right:0;z-index:100;padding:18px 32px;display:flex;align-items:center;gap:8px;background:linear-gradient(to bottom,rgba(6,11,20,.95),transparent);}
+.pip{height:6px;border-radius:3px;transition:all .5s cubic-bezier(.34,1.56,.64,1);background:var(--border);}
+.pip.done{background:var(--green);}
+.pip.active{background:var(--green);box-shadow:0 0 12px var(--green);}
+.step-lbl{font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap;font-weight:600;}
+@keyframes breathe{0%,100%{text-shadow:0 0 40px #00e87a44}50%{text-shadow:0 0 100px #00e87acc}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes hbeat{0%,100%{transform:scale(1)}15%{transform:scale(1.28)}30%{transform:scale(1)}45%{transform:scale(1.14)}60%{transform:scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes fadein{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes glow{0%,100%{box-shadow:0 0 40px currentColor33}50%{box-shadow:0 0 80px currentColor88}}
+@keyframes inflate{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+/* WELCOME */
+.logo-glow{font-size:72px;font-weight:900;color:var(--green);letter-spacing:-3px;animation:breathe 4s ease-in-out infinite;}
+.tagline{color:var(--muted);font-size:12px;letter-spacing:5px;text-transform:uppercase;}
+.namaste{font-size:60px;animation:float 3s ease-in-out infinite;margin:8px 0;}
+.w-title{font-size:40px;font-weight:800;font-family:'Noto Sans Devanagari',sans-serif;}
+.mode-row{display:flex;gap:20px;margin-top:20px;}
+.mode-card{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 36px;border-radius:24px;border:2px solid;cursor:pointer;transition:transform .2s,box-shadow .2s;min-width:200px;}
+.mode-card:active{transform:scale(.96);}
+.mode-card.g{background:#020c05;border-color:var(--green);}
+.mode-card.g:hover{box-shadow:0 0 40px #00e87a22;}
+.mode-card.a{background:#0c0600;border-color:var(--amber);}
+.mc-icon{font-size:46px;}
+.mc-label{font-size:20px;font-weight:800;font-family:'Noto Sans Devanagari',sans-serif;}
+
+/* LANG */
+.lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;max-width:440px;margin-top:24px;}
+.lang-card{background:var(--card);border:2px solid var(--border);border-radius:20px;padding:32px 20px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;transition:all .2s;}
+.lang-card:hover{border-color:var(--green);box-shadow:0 0 24px #00e87a15;}
+.lang-card:active{transform:scale(.96);}
+
+/* REGISTER */
+#register{justify-content:flex-start;padding-top:72px;}
+.reg-wrap{width:100%;max-width:460px;display:flex;flex-direction:column;gap:18px;}
+.f-label{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:7px;}
+.f-input{width:100%;background:var(--card);border:1.5px solid var(--border);border-radius:14px;padding:16px 20px;color:var(--text);font-size:16px;font-family:'Sora',sans-serif;outline:none;transition:border-color .2s,box-shadow .2s;}
+.f-input:focus{border-color:var(--green);box-shadow:0 0 0 3px #00e87a15;}
+.g-row{display:flex;gap:10px;}
+.g-btn{flex:1;padding:13px 0;border-radius:12px;border:1.5px solid var(--border);background:var(--dim);cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;font-size:15px;font-weight:700;color:var(--muted);transition:all .15s;}
+.g-btn.sel{background:#021a0a;border-color:var(--green);color:var(--green);}
+.sub-btn{width:100%;padding:18px;border-radius:16px;border:none;font-family:'Noto Sans Devanagari',sans-serif;font-size:18px;font-weight:800;cursor:pointer;transition:all .2s;background:var(--green);color:#001a09;box-shadow:0 4px 24px #00e87a33;}
+.sub-btn:disabled{background:var(--dim);color:var(--muted);box-shadow:none;}
+
+/* SENSOR */
+.s-screen{justify-content:space-between;padding-top:80px;padding-bottom:40px;}
+.s-head{text-align:center;}
+.s-check{font-size:11px;font-weight:700;letter-spacing:4px;text-transform:uppercase;margin-bottom:6px;}
+.s-title{font-size:30px;font-weight:800;font-family:'Noto Sans Devanagari',sans-serif;}
+.s-sub{color:var(--muted);font-size:15px;margin-top:6px;font-family:'Noto Sans Devanagari',sans-serif;}
+.s-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;}
+.s-icon{font-size:100px;line-height:1;transition:all .3s;}
+.s-icon.measuring{animation:inflate 1.2s ease-in-out infinite;}
+.s-icon.idle{animation:float 2.5s ease-in-out infinite;}
+.rv-big{font-size:64px;font-weight:900;line-height:1;transition:all .6s;opacity:.25;}
+.rv-big.show{opacity:1;animation:fadein .6s ease;}
+.rv-unit{font-size:18px;color:var(--muted);}
+.prog-wrap{width:100%;max-width:440px;}
+.prog-track{height:6px;background:var(--dim);border-radius:3px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:3px;width:0%;transition:width .4s ease;}
+.prog-status{font-size:13px;color:var(--muted);margin-top:8px;text-align:center;font-family:'Noto Sans Devanagari',sans-serif;}
+
+/* HR dual */
+.hr-dual{display:flex;gap:32px;align-items:center;}
+.hr-side{text-align:center;}
+.hr-side-label{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
+
+/* ECG */
+#ecg{background:#020508;}
+#ecg-cv{width:100%;max-width:520px;border-radius:16px;display:block;}
+.ecg-badge{position:absolute;top:10px;right:14px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--green);}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 1s infinite;}
+
+/* EYE ring */
+.eye-ring-wrap{position:relative;width:155px;height:155px;}
+.eye-ring-svg{position:absolute;inset:0;width:100%;height:100%;}
+.eye-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;}
+
+/* PHQ9 */
+#phq9{justify-content:space-between;padding-top:80px;padding-bottom:32px;}
+.phq9-q{font-size:22px;font-weight:700;max-width:460px;text-align:center;line-height:1.55;font-family:'Noto Sans Devanagari',sans-serif;}
+.phq9-hint{color:var(--muted);font-size:14px;font-family:'Noto Sans Devanagari',sans-serif;}
+.phq9-opts{width:100%;max-width:460px;display:flex;flex-direction:column;gap:10px;}
+.phq-opt{padding:16px 22px;border-radius:14px;border:1.5px solid var(--border);background:var(--dim);cursor:pointer;font-size:16px;font-weight:600;color:var(--text);font-family:'Noto Sans Devanagari',sans-serif;transition:all .15s;display:flex;align-items:center;gap:12px;}
+.phq-opt:active{transform:scale(.98);}
+.phq-opt.sel{background:#0a1a30;border-color:var(--blue);}
+.phq-opt-n{color:var(--muted);font-size:12px;min-width:18px;}
+.phq9-bar-wrap{width:100%;max-width:460px;}
+.phq9-bar-track{height:5px;background:var(--dim);border-radius:3px;overflow:hidden;}
+.phq9-bar-fill{height:100%;background:var(--blue);border-radius:3px;transition:width .35s;}
+.phq9-ctr{font-size:12px;color:var(--muted);margin-top:5px;text-align:right;}
+
+/* AI */
+#ai{gap:24px;}
+.ai-think{display:flex;flex-direction:column;align-items:center;gap:20px;}
+.ai-spin{position:relative;width:100px;height:100px;}
+.ai-spin svg{animation:spin 2s linear infinite;}
+.ai-emoji-inner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:36px;}
+.ai-think-txt{font-size:22px;font-weight:700;font-family:'Noto Sans Devanagari',sans-serif;}
+.ai-dots{display:flex;gap:8px;}
+.ai-dot{width:10px;height:10px;border-radius:50%;background:var(--green);}
+.ai-qwrap{width:100%;max-width:520px;display:flex;flex-direction:column;gap:20px;}
+.ai-hdr{display:flex;align-items:center;gap:12px;}
+.ai-av{width:44px;height:44px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.ai-name{font-weight:700;font-size:16px;}
+.ai-online{color:var(--green);font-size:12px;}
+.ai-qn{margin-left:auto;background:var(--dim);padding:4px 12px;border-radius:8px;font-size:13px;color:var(--muted);}
+.ai-bubble{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px 24px;}
+.ai-q-txt{font-size:20px;font-weight:700;line-height:1.55;font-family:'Noto Sans Devanagari',sans-serif;}
+.ai-opts{display:flex;flex-direction:column;gap:10px;}
+.ai-opt{padding:16px 20px;border-radius:14px;border:1.5px solid var(--border);background:var(--dim);cursor:pointer;font-size:16px;font-weight:600;font-family:'Noto Sans Devanagari',sans-serif;color:var(--text);transition:all .15s;}
+.ai-opt.sel{background:#0a1a40;border-color:var(--blue);}
+
+/* RESULT */
+#result{padding:32px 32px 36px;justify-content:space-between;gap:0;}
+.res-patient{font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;}
+.risk-circle{width:176px;height:176px;border-radius:50%;border:4px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;animation:glow 2.5s ease-in-out infinite;}
+.risk-emoji{font-size:52px;}
+.risk-lbl{font-size:15px;font-weight:800;text-align:center;padding:0 12px;line-height:1.3;font-family:'Noto Sans Devanagari',sans-serif;}
+.res-summary{color:var(--muted);font-size:14px;max-width:360px;text-align:center;line-height:1.7;font-family:'Noto Sans Devanagari',sans-serif;}
+.rg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:460px;}
+.rc{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center;}
+.rc .rl{color:var(--muted);font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;}
+.rc .rv{font-size:14px;font-weight:800;}
+.todo-card{width:100%;max-width:460px;background:var(--card);border-radius:16px;padding:18px 20px;border:1px solid;}
+.todo-lbl{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;}
+.todo-txt{font-size:14px;line-height:1.65;font-family:'Noto Sans Devanagari',sans-serif;}
+.print-lbl{color:var(--muted);font-size:13px;animation:blink 2s infinite;font-family:'Noto Sans Devanagari',sans-serif;}
+.res-btn{width:100%;max-width:460px;padding:18px;border-radius:16px;border:none;font-family:'Noto Sans Devanagari',sans-serif;font-size:18px;font-weight:800;cursor:pointer;transition:all .2s;}
+.res-btn:active{transform:scale(.97);}
+
+/* THANKYOU */
+#thankyou{gap:22px;text-align:center;}
+.ty-emoji{font-size:80px;animation:float 2.5s ease-in-out infinite;}
+.ty-title{font-size:44px;font-weight:900;font-family:'Noto Sans Devanagari',sans-serif;}
+.ty-name{font-size:26px;font-weight:700;}
+.ty-sub{color:var(--muted);font-size:16px;max-width:360px;line-height:1.7;font-family:'Noto Sans Devanagari',sans-serif;}
+.ty-id{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 24px;color:var(--muted);font-size:14px;}
+.new-btn{padding:18px 48px;border-radius:16px;border:none;background:var(--green);color:#001a09;font-family:'Noto Sans Devanagari',sans-serif;font-size:18px;font-weight:800;cursor:pointer;margin-top:8px;box-shadow:0 4px 24px #00e87a33;transition:all .2s;}
+.new-btn:active{transform:scale(.97);}
+.ctrl-hint{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(11,21,37,.9);border:1px solid var(--border);border-radius:12px;padding:8px 20px;font-size:12px;color:var(--muted);z-index:200;display:none;backdrop-filter:blur(8px);}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="step-bar" id="stepBar" style="display:none">
+  <div class="pip" id="p0"></div><div class="pip" id="p1"></div><div class="pip" id="p2"></div>
+  <div class="pip" id="p3"></div><div class="pip" id="p4"></div><div class="pip" id="p5"></div>
+  <div class="pip" id="p6"></div><div class="pip" id="p7"></div>
+  <span class="step-lbl" id="stepLbl"></span>
+</div>
+
+<div id="root">
+
+<!-- WELCOME -->
+<div class="screen" id="welcome">
+  <div class="logo-glow">GramAI</div>
+  <div class="tagline" id="wt">DOCTORS TREAT ILLNESS. WE PREVENT IT.</div>
+  <div class="namaste">🙏</div>
+  <div class="w-title" id="wn">नमस्ते</div>
+  <div class="mode-row">
+    <div class="mode-card g" onclick="goScreen('language')">
+      <div class="mc-icon">🩺</div>
+      <div class="mc-label" id="ml-d">दैनिक जांच</div>
+      <div style="font-size:12px;color:#4ade80" id="ml-ds">8 जांचें • 4 मिनट</div>
+    </div>
+    <div class="mode-card a" onclick="goScreen('language')">
+      <div class="mc-icon">🔍</div>
+      <div class="mc-label" id="ml-s" style="color:var(--amber)">विशेष निदान</div>
+      <div style="font-size:12px;color:#fcd34d" id="ml-ss">लक्षण बताएं</div>
+    </div>
+  </div>
+</div>
+
+<!-- LANGUAGE -->
+<div class="screen" id="language">
+  <div style="font-size:28px;font-weight:800">Choose Language</div>
+  <div style="color:var(--muted);font-size:22px;font-family:'Noto Sans Devanagari',sans-serif;margin-top:6px">भाषा चुनें</div>
+  <div class="lang-grid">
+    <div class="lang-card" onclick="setLang('hi');goScreen('register')">
+      <div style="font-size:40px">🇮🇳</div>
+      <div style="font-size:22px;font-weight:800">हिंदी</div>
+      <div style="font-size:13px;color:var(--muted)">Hindi</div>
+    </div>
+    <div class="lang-card" onclick="setLang('en');goScreen('register')">
+      <div style="font-size:40px">🇬🇧</div>
+      <div style="font-size:22px;font-weight:800">English</div>
+      <div style="font-size:13px;color:var(--muted)">अंग्रेज़ी</div>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTER -->
+<div class="screen" id="register">
+  <div class="reg-wrap">
+    <div>
+      <div style="font-size:26px;font-weight:800;font-family:'Noto Sans Devanagari',sans-serif" id="rt">नई जांच शुरू करें</div>
+      <div style="color:var(--muted);font-size:14px;margin-top:4px" id="rs">कृपया अपनी जानकारी भरें</div>
+    </div>
+    <div><div class="f-label" id="fl-n">पूरा नाम</div><input class="f-input" id="fi-n" placeholder="नाम लिखें"></div>
+    <div><div class="f-label" id="fl-a">आयु</div><input class="f-input" id="fi-a" placeholder="उम्र" type="number"></div>
+    <div><div class="f-label" id="fl-v">गांव / शहर</div><input class="f-input" id="fi-v" placeholder="गांव का नाम"></div>
+    <div>
+      <div class="f-label" id="fl-g">लिंग</div>
+      <div class="g-row">
+        <button class="g-btn" id="gb-m" onclick="setG('m')">पुरुष</button>
+        <button class="g-btn" id="gb-f" onclick="setG('f')">महिला</button>
+        <button class="g-btn" id="gb-o" onclick="setG('o')">अन्य</button>
+      </div>
+    </div>
+    <button class="sub-btn" id="subBtn" disabled onclick="doReg()">जांच शुरू करें →</button>
+  </div>
+</div>
+
+<!-- TEMPERATURE -->
+<div class="screen s-screen" id="temperature">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--amber)">CHECK 1 of 8</div>
+    <div class="s-title" id="t1">तापमान जांच</div>
+    <div class="s-sub" id="t1s">अपनी कलाई सेंसर के पास लाएं</div>
+  </div>
+  <div class="s-main">
+    <div class="s-icon idle" id="ti">🌡️</div>
+    <div style="text-align:center">
+      <div class="rv-big" id="tv" style="color:var(--amber)">—</div>
+      <div class="rv-unit">°C</div>
+      <div class="prog-status" id="tst">निर्देशक की प्रतीक्षा है...</div>
+    </div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="tp" style="background:linear-gradient(90deg,var(--amber),#ffd060);box-shadow:0 0 12px var(--amber)"></div></div></div>
+</div>
+
+<!-- HEART RATE -->
+<div class="screen s-screen" id="heartrate">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--red)">CHECK 2 of 8</div>
+    <div class="s-title" id="h1">हृदय गति जांच</div>
+    <div class="s-sub" id="h1s">उंगली सेंसर में डालें</div>
+  </div>
+  <div class="s-main">
+    <div class="s-icon idle" id="hi" style="animation:float 2.5s ease-in-out infinite">❤️</div>
+    <div class="hr-dual">
+      <div class="hr-side">
+        <div class="hr-side-label">HR</div>
+        <div class="rv-big" id="hrv" style="color:var(--red);font-size:52px">—</div>
+        <div class="rv-unit">bpm</div>
+      </div>
+      <div style="width:1px;height:60px;background:var(--border)"></div>
+      <div class="hr-side">
+        <div class="hr-side-label">SpO2</div>
+        <div class="rv-big" id="spv" style="color:var(--blue);font-size:52px">—</div>
+        <div class="rv-unit">%</div>
+      </div>
+    </div>
+    <div class="prog-status" id="hst">निर्देशक की प्रतीक्षा है...</div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="hp" style="background:linear-gradient(90deg,var(--red),#ff6b8a);box-shadow:0 0 12px var(--red)"></div></div></div>
+</div>
+
+<!-- ECG -->
+<div class="screen s-screen" id="ecg">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--green)">CHECK 3 of 8</div>
+    <div class="s-title" id="e1">ECG जांच</div>
+    <div class="s-sub" id="e1s">दोनों हथेलियां इलेक्ट्रोड पर रखें</div>
+  </div>
+  <div class="s-main">
+    <div id="ecg-wait" style="font-size:80px;animation:float 2.5s ease-in-out infinite">🖐️</div>
+    <div style="position:relative;width:100%;max-width:520px;display:none" id="ecg-wrap">
+      <canvas id="ecg-cv" width="520" height="180"></canvas>
+      <div class="ecg-badge" id="ecg-badge" style="display:none"><div class="rec-dot"></div>REC</div>
+    </div>
+    <div class="rv-big" id="ecgr" style="color:var(--green);font-size:24px;opacity:0"></div>
+    <div class="prog-status" id="est">निर्देशक की प्रतीक्षा है...</div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="ep" style="background:linear-gradient(90deg,var(--green),#00ff88);box-shadow:0 0 12px var(--green)"></div></div></div>
+</div>
+
+<!-- EYE -->
+<div class="screen s-screen" id="eye">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--blue)">CHECK 4 of 8</div>
+    <div class="s-title" id="ey1">आँख की जांच</div>
+    <div class="s-sub" id="ey1s">हुड के अंदर आँख रखें</div>
+  </div>
+  <div class="s-main">
+    <div id="eye-wait" style="font-size:80px;animation:float 2.5s ease-in-out infinite">👁️</div>
+    <div class="eye-ring-wrap" id="eye-ring-wrap" style="display:none">
+      <svg class="eye-ring-svg" viewBox="0 0 155 155">
+        <circle cx="77" cy="77" r="68" fill="none" stroke="var(--border)" stroke-width="10"/>
+        <circle id="eye-ring" cx="77" cy="77" r="68" fill="none" stroke="var(--blue)" stroke-width="10"
+          stroke-dasharray="0 428" stroke-linecap="round" transform="rotate(-90 77 77)"
+          style="transition:stroke-dasharray .1s"/>
+      </svg>
+      <div class="eye-center">
+        <div style="font-size:44px">👁️</div>
+        <div style="color:var(--blue);font-size:13px;font-weight:700" id="eypct">0%</div>
+      </div>
+    </div>
+    <div class="rv-big" id="eyr" style="color:var(--blue);font-size:24px;opacity:0"></div>
+    <div id="eyconf" style="color:var(--muted);font-size:13px;opacity:0"></div>
+    <div class="prog-status" id="eyst">निर्देशक की प्रतीक्षा है...</div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="eyp" style="background:linear-gradient(90deg,var(--blue),#60a5fa);box-shadow:0 0 12px var(--blue)"></div></div></div>
+</div>
+
+<!-- BP -->
+<div class="screen s-screen" id="bp">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--purple)">CHECK 5 of 8</div>
+    <div class="s-title" id="b1">रक्तचाप जांच</div>
+    <div class="s-sub" id="b1s">बाजू पर कफ बांधें और स्थिर रहें</div>
+  </div>
+  <div class="s-main">
+    <div class="s-icon idle" id="bpi">🩺</div>
+    <div style="text-align:center">
+      <div class="rv-big" id="bpv" style="color:var(--purple);font-size:52px">—/—</div>
+      <div class="rv-unit">mmHg</div>
+      <div class="prog-status" id="bst">निर्देशक की प्रतीक्षा है...</div>
+    </div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="bpp" style="background:linear-gradient(90deg,var(--purple),#d8b4fe);box-shadow:0 0 12px var(--purple)"></div></div></div>
+</div>
+
+<!-- HEIGHT -->
+<div class="screen s-screen" id="height">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--green)">CHECK 6 of 8</div>
+    <div class="s-title" id="hg1">ऊंचाई जांच</div>
+    <div class="s-sub" id="hg1s">सीधे खड़े रहें</div>
+  </div>
+  <div class="s-main">
+    <div class="s-icon idle">🧍</div>
+    <div style="text-align:center">
+      <div class="rv-big" id="hgv" style="color:var(--green)">—</div>
+      <div class="rv-unit">cm</div>
+      <div class="prog-status" id="hgst">निर्देशक की प्रतीक्षा है...</div>
+    </div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="hgp"></div></div></div>
+</div>
+
+<!-- WEIGHT -->
+<div class="screen s-screen" id="weight">
+  <div class="s-head">
+    <div class="s-check" style="color:var(--amber)">CHECK 7 of 8</div>
+    <div class="s-title" id="wg1">वजन जांच</div>
+    <div class="s-sub" id="wg1s">वजन मशीन पर खड़े हों</div>
+  </div>
+  <div class="s-main">
+    <div class="s-icon idle">⚖️</div>
+    <div style="text-align:center">
+      <div class="rv-big" id="wgv" style="color:var(--amber)">—</div>
+      <div class="rv-unit">kg</div>
+      <div id="bmid" style="color:var(--muted);font-size:14px;font-family:'Noto Sans Devanagari',sans-serif"></div>
+      <div class="prog-status" id="wgst">निर्देशक की प्रतीक्षा है...</div>
+    </div>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill amber" id="wgp" style="background:linear-gradient(90deg,var(--amber),#ffd060);box-shadow:0 0 12px var(--amber)"></div></div></div>
+</div>
+
+<!-- PHQ9 -->
+<div class="screen" id="phq9" style="justify-content:space-between;padding-top:80px;padding-bottom:32px">
+  <div style="text-align:center">
+    <div class="s-check" style="color:var(--blue)">CHECK 8 of 8</div>
+    <div class="s-title" id="pq1">मानसिक स्वास्थ्य जांच</div>
+    <div class="s-sub" id="pq1s">पिछले 2 हफ्तों में कितनी बार?</div>
+  </div>
+  <div class="phq9-q" id="pqq">—</div>
+  <div class="phq9-opts" id="pqopts"></div>
+  <div class="phq9-bar-wrap">
+    <div class="phq9-bar-track"><div class="phq9-bar-fill" id="pqbar"></div></div>
+    <div class="phq9-ctr" id="pqctr">Q1/9</div>
+  </div>
+</div>
+
+<!-- AI -->
+<div class="screen" id="ai" style="gap:24px">
+  <div class="ai-think" id="ait">
+    <div class="ai-spin">
+      <svg width="100" height="100" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="44" fill="none" stroke="var(--border)" stroke-width="8"/>
+        <circle cx="50" cy="50" r="44" fill="none" stroke="var(--green)" stroke-width="8" stroke-dasharray="100 176" stroke-linecap="round"/>
+      </svg>
+      <div class="ai-emoji-inner">🤖</div>
+    </div>
+    <div class="ai-think-txt" id="aitxt">AI विश्लेषण हो रहा है...</div>
+    <div class="ai-dots">
+      <div class="ai-dot" style="animation:blink 1s 0s infinite"></div>
+      <div class="ai-dot" style="animation:blink 1s .25s infinite"></div>
+      <div class="ai-dot" style="animation:blink 1s .5s infinite"></div>
+    </div>
+  </div>
+  <div class="ai-qwrap" id="aiqw" style="display:none">
+    <div class="ai-hdr">
+      <div class="ai-av">🤖</div>
+      <div><div class="ai-name">GramAI Doctor</div><div class="ai-online">● Online</div></div>
+      <div class="ai-qn" id="aiqn">Q1/3</div>
+    </div>
+    <div class="ai-bubble"><div class="ai-q-txt" id="aiqtxt">—</div></div>
+    <div class="ai-opts" id="aiopts"></div>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div class="screen" id="result" style="padding:32px 32px 36px;justify-content:space-between;gap:12px">
+  <div class="res-patient" id="resp"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+    <div class="risk-circle" id="rcirc"><div class="risk-emoji" id="remoji">✅</div><div class="risk-lbl" id="rlbl">स्वस्थ</div></div>
+    <div class="res-summary" id="rsum">—</div>
+  </div>
+  <div class="rg" id="rrg"></div>
+  <div class="todo-card" id="todoc">
+    <div class="todo-lbl" id="todolbl">अगला कदम</div>
+    <div class="todo-txt" id="todotxt">—</div>
+    <div id="tododoc" style="margin-top:6px;color:var(--muted);font-size:13px;display:none"></div>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:460px">
+    <div class="print-lbl" id="printlbl">🖨️ रसीद प्रिंट हो रही है...</div>
+    <button class="res-btn" id="resbtn" onclick="goScreen('thankyou')">आगे बढ़ें →</button>
+  </div>
+</div>
+
+<!-- THANKYOU -->
+<div class="screen" id="thankyou" style="gap:22px;text-align:center">
+  <div class="ty-emoji">🙏</div>
+  <div class="ty-title" id="tyt">धन्यवाद!</div>
+  <div class="ty-name" id="tyn" style="color:var(--green)"></div>
+  <div class="ty-sub" id="tysub">आपकी जांच पूरी हुई। रसीद लें।</div>
+  <div class="ty-id" id="tyid">📋 Report ID: —</div>
+  <button class="new-btn" onclick="goScreen('welcome')">नई जांच शुरू करें</button>
+</div>
+
+</div>
+<div class="ctrl-hint" id="ctrlhint">🎬 Controller connected</div>
+
+<script>
+' : '#00e87a11';
+  document.getElementById('risk-emoji').textContent = isRed ? '🚨' : '✅';
+  document.getElementById('risk-label').textContent = isRed ? L('तुरंत ध्यान दें','Seek Immediate Care') : L('स्वस्थ','Healthy');
+  document.getElementById('result-summary').textContent = lang === 'hi' ? v.summary_hi : v.summary_en;
+  document.getElementById('result-readings').innerHTML = [
+    {l:'HR', v2:v.hr+' bpm'},
+    {l:'SpO2', v2:v.spo2+'%'},
+    {l:'Temp', v2:v.temperature+'°C'},
+    {l:'BP', v2:v.bp_sys+'/'+v.bp_dia},
+    {l:'BMI', v2:v.bmi},
+    {l:L('आँख','Eye'), v2:lang==='hi'?v.eye_hi:v.eye},
+  ].map(r=>`<div class="reading-cell"><div class="rl">${r.l}</div><div class="rv">${r.v2}</div></div>`).join('');
+  const tc = document.getElementById('todo-card');
+  tc.style.borderColor = isRed ? 'var(--red)33' : 'var(--green)33';
+  document.getElementById('todo-label').style.color = isRed ? 'var(--red)' : 'var(--green)';
+  document.getElementById('todo-label').textContent = L('अगला कदम','What to do next');
+  document.getElementById('todo-text').textContent = lang==='hi' ? v.todo_hi : v.todo_en;
+  const doc = document.getElementById('todo-doctor');
+  if (v.doctor) { doc.style.display='block'; doc.textContent='👨‍⚕️ '+v.doctor; } else doc.style.display='none';
+  document.getElementById('print-label').textContent = L('🖨️ रसीद प्रिंट हो रही है...','🖨️ Printing receipt...');
+  const btn = document.getElementById('result-btn');
+  btn.style.background = isRed ? 'var(--red)' : 'var(--green)';
+  btn.style.color = isRed ? '#fff' : '#001a09';
+  btn.textContent = L('आगे बढ़ें →','Continue →');
+}
+
+function buildThankyou() {
+  const isRed = values.risk === 'RED';
+  document.getElementById('ty-name').style.color = isRed ? 'var(--red)' : 'var(--green)';
+  document.getElementById('ty-name').textContent = (patient.name||'') + (lang==='hi'?' जी':'');
+  document.getElementById('ty-title').textContent = L('धन्यवाद!','Thank You!');
+  document.getElementById('ty-sub').textContent = L('आपकी जांच पूरी हुई। रसीद लें।','Your checkup is complete. Please collect your receipt.');
+  document.getElementById('ty-id').textContent = '📋 Report ID: #' + Math.random().toString(36).slice(2,8).toUpperCase();
+}
+
+// ── WEBSOCKET (controller) ────────────────────────────────────────
+function connectCtrl() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = proto + '//' + location.hostname + ':8080/control?role=kiosk';
+  ws = new WebSocket(url);
+  ws.onopen = () => {
+    document.getElementById('ctrlHint').style.display = 'block';
+    setTimeout(() => document.getElementById('ctrlHint').style.display = 'none', 3000);
+  };
+  ws.onclose = () => setTimeout(connectCtrl, 3000);
+  ws.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      handleCtrl(msg);
+    } catch(err){}
+  };
+}
+
+function handleCtrl(msg) {
+  if (msg.type === 'config') {
+    if (msg.dataset) { dataset = msg.dataset; values = genValues(dataset); }
+    if (msg.lang) { lang = msg.lang; applyLang(); }
+    if (msg.values) values = msg.values;
+  }
+  if (msg.type === 'goto_screen') goScreen(msg.screen);
+  if (msg.type === 'reset_session') { values = genValues(dataset); goScreen('welcome'); }
+  if (msg.type === 'sensor_start') sensorStart(msg.sensor, msg.values);
+  if (msg.type === 'sensor_reveal') sensorReveal(msg.sensor, msg.value);
+  if (msg.type === 'sensor_done') sensorDone(msg.sensor);
+  if (msg.type === 'sensor_reset') {
+    const fill = document.getElementById(msg.sensor+'-prog');
+    if (fill) fill.style.width = '0%';
+  }
+  if (msg.type === 'screen_next') {
+    const FLOW = ['welcome','language','register','temperature','heartrate','ecg','eye','bp','height','weight','phq9','ai','result','thankyou'];
+    const idx = FLOW.indexOf(currentScreen);
+    if (idx < FLOW.length-1) goScreen(FLOW[idx+1]);
+  }
+  if (msg.type === 'screen_start') {
+    // Just highlight that screen is ready
+  }
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────
+goScreen('welcome');
+connectCtrl();
+</script>
+</body>
+</html>
